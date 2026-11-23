@@ -66,18 +66,9 @@ All parameters with their defaults and explanations are in [`config/ros_params.y
 | `max_object_diameter` | `0.6` | Wall filter, in m |
 | `box_*` | | Tolerances of the box classification |
 | `laser_yaw`, `lidar_offset_x`, `lidar_offset_y` | `90.0`, `0.0`, `0.0` | Mounting of the LiDAR in the vehicle frame (deg, m) |
-| `roi_enabled`, `roi_x_min` … `roi_y_max` | `true`, `-0.5` … `3.0` | Region of interest (rectangle in the vehicle frame, m) |
+| `roi_enabled`, `roi_x_min` … `roi_y_max` | `true`, `-0.5` … `2.0` | Region of interest (rectangle in the vehicle frame, m) |
 | `drop_round_objects`, `round_*` | `true` | Filter for round objects and its thresholds |
 | `debug` | `False` | Log the objects and the runtime of each step |
-
-## Tests
-
-```bash
-# in the workspace
-make test  # ruff, pyright and the tests of all packages
-colcon test --packages-select object_detection_lidar --pytest-args -m "not flake8 and not pep257"
-colcon test-result --verbose
-```
 
 ## Evaluation
 
@@ -108,7 +99,7 @@ To play a bag with a different scan topic on the node, remap it, e.g. `ros2 bag 
 - `launch/`: Launch file
 - `object_detection_lidar/`: Node and detection pipeline
 - `tools/`: Offline evaluation (`evaluate.py`) and hand labels (`labels/`)
-- `test/`: Tests
+- `test/`: Standard ROS style tests (copyright, flake8, pep257)
 - `package.xml`, `setup.py`, `setup.cfg`, `requirements.txt`: Package metadata and dependencies
 
 ## References

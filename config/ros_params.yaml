@@ -108,8 +108,8 @@ object_detection_lidar_node:
     # on the complete objects, so objects at the border are not cut into pieces.
     roi_x_min: -0.5 # in m, rear edge
     roi_x_max: 3.0 # in m, front edge
-    roi_y_min: -1.75 # in m, right edge
-    roi_y_max: 3.0 # in m, left edge
+    roi_y_min: -2.0 # in m, right edge
+    roi_y_max: 2.0 # in m, left edge
     # true keeps only the objects in the rectangle, false keeps all objects
     roi_enabled: true
 

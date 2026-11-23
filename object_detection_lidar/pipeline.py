@@ -76,8 +76,8 @@ class PipelineParams:
     # Region of interest: fixed rectangle in the vehicle frame around the track
     roi_x_min: float = -0.5  # in m, rear edge
     roi_x_max: float = 3.0  # in m, front edge
-    roi_y_min: float = -1.75  # in m, right edge
-    roi_y_max: float = 3.0  # in m, left edge
+    roi_y_min: float = -2.0  # in m, right edge
+    roi_y_max: float = 2.0  # in m, left edge
     roi_enabled: bool = True  # False keeps all objects
     # Round objects (no CAuDri obstacle, see shape.py), the noise of the circle
     # fit is box_line_tolerance + box_line_tolerance_per_m * distance
