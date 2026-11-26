@@ -27,7 +27,7 @@ object_detection_lidar_node:
     #   with fewer than min_samples points are noise, eps is not used.
     # "dbscan_abd" (optional): DBSCAN (eps, min_samples) first, then the clusters
     #   are split at breakpoints with the same breakpoint_* parameters.
-    segmentation: "abd"
+    segmentation: "dbscan_abd"
 
     # Clustering (DBSCAN, only with segmentation "dbscan_abd")
     # Max. distance of two neighboring points of the same object. The RPLIDAR A2M12
@@ -63,7 +63,7 @@ object_detection_lidar_node:
     # true: beams without a return (inf, nan) count as foreign beams, so a gap
     # between two obstacles is found even if the background is out of range.
     # false bridges them (dark or shiny spots on an obstacle do not split it).
-    breakpoint_count_invalid: true
+    breakpoint_count_invalid: false
     # Objects with a larger diameter (largest distance of two points, independent
     # of the rotation) are dropped (simple wall filter). CAuDri only specifies the
     # width of obstacles (100 to 400 mm), the length is open.

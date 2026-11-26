@@ -52,7 +52,7 @@ Every scan is processed by `detect_objects` (`pipeline.py`, independent of ROS):
 
 ## Parameters
 
-All parameters with their defaults and explanations are in [`config/ros_params.yaml`](config/ros_params.yaml). The detection defaults are defined in `PipelineParams` (`pipeline.py`); a test checks that they match the yaml file. The most important ones:
+All parameters with their defaults and explanations are in [`config/ros_params.yaml`](config/ros_params.yaml). The detection defaults are defined in `PipelineParams` (`pipeline.py`). The most important ones:
 
 | Parameter | Default | Description |
 | --- | --- | --- |
