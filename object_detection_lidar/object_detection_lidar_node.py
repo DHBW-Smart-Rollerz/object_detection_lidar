@@ -33,7 +33,8 @@ VEHICLE_FRAME = "vehicle"
 # Fields of the objects point cloud, all in m in the vehicle frame: centroid (x, y,
 # z = 0), extent of the box aligned with the vehicle axes and diameter, is_box is 1.0
 # for boxes and 0.0 otherwise, the endpoints of the visible contour (left_x, left_y,
-# right_x, right_y) and their distance (width), like the camera objects.
+# right_x, right_y) and their distance (width), like the camera objects, and the
+# score of the object (score.py, 0..1).
 OBJECT_FIELDS = [
     sensor_msgs.msg.PointField(
         name=name, offset=4 * i, datatype=sensor_msgs.msg.PointField.FLOAT32, count=1
@@ -52,6 +53,7 @@ OBJECT_FIELDS = [
             "right_x",
             "right_y",
             "width",
+            "score",
         )
     )
 ]
@@ -144,7 +146,7 @@ class ObjectDetectionLidarNode(SmartyNode):
 
         with timer.Timer(name="publish_objects", filter_strength=40):
             objects_cloud = self.create_objects_cloud(
-                msg.header, objects, boxes, params
+                msg.header, objects, boxes, params, result.scores
             )
             self.objects_publisher.publish(objects_cloud)  # type: ignore
 
@@ -153,7 +155,7 @@ class ObjectDetectionLidarNode(SmartyNode):
             # can read both sensors alike. All objects (only those in the region
             # of interest with roi_enabled true), an empty array for no object.
             object_msg = std_msgs.msg.Float32MultiArray()
-            object_msg.data = camera_format(objects, params).tolist()
+            object_msg.data = camera_format(objects, params, result.scores).tolist()
             self.object_publisher.publish(object_msg)  # type: ignore
 
         if self._debug:
@@ -174,6 +176,7 @@ class ObjectDetectionLidarNode(SmartyNode):
         objects: list[DetectedObject],
         boxes: list[bool],
         params: PipelineParams,
+        scores: list[float] | None = None,
     ) -> sensor_msgs.msg.PointCloud2:
         """Create a point cloud with one point per object for further processing.
 
@@ -188,10 +191,13 @@ class ObjectDetectionLidarNode(SmartyNode):
             objects: The detected objects
             boxes: Whether the object with the same index is a box
             params: Parameters with laser_yaw and the LiDAR offset
+            scores: Score per object (score.py), 1.0 for all if None
 
         Returns:
             The point cloud.
         """
+        if scores is None:
+            scores = [1.0] * len(objects)
         centroids = vehicle_centroids(objects, params)
         extents = vehicle_extents(objects, params)
         endpoints = vehicle_endpoints(objects, params)
@@ -204,9 +210,10 @@ class ObjectDetectionLidarNode(SmartyNode):
                 float(box),
                 *(float(v) for v in ends),
                 obj.width,
+                float(score),
             )
-            for obj, box, centroid, extent, ends in zip(
-                objects, boxes, centroids, extents, endpoints, strict=True
+            for obj, box, centroid, extent, ends, score in zip(
+                objects, boxes, centroids, extents, endpoints, scores, strict=True
             )
         ]
         vehicle_header = std_msgs.msg.Header(stamp=header.stamp, frame_id=VEHICLE_FRAME)

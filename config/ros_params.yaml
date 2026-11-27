@@ -92,9 +92,9 @@ object_detection_lidar_node:
     # y left, origin at the center of the front axle on the ground.
     # p_vehicle = R(laser_yaw) * p_laser + (lidar_offset_x, lidar_offset_y)
     # Yaw of the laser frame in the vehicle frame (like a tf base_link -> laser).
-    # The vehicle moves along -y of the laser frame and +x points to the left,
-    # i.e. 90°.
-    laser_yaw: 90.0 # in deg
+    # The LiDAR is mounted with the cable pointing backwards, so the vehicle
+    # moves along -x of the laser frame, i.e. 180°.
+    laser_yaw: 180.0 # in deg
     # Position of the center of the LiDAR in the vehicle frame. With 0.0 the
     # positions are relative to the LiDAR, not to the front axle, so the endpoints
     # of LiDAR and camera are shifted by this offset against each other.
@@ -112,6 +112,16 @@ object_detection_lidar_node:
     roi_y_max: 2.0 # in m, left edge
     # true keeps only the objects in the rectangle, false keeps all objects
     roi_enabled: true
+
+    # Own vehicle: points in this rectangle of the vehicle frame are dropped
+    # before the segmentation. Parts of the vehicle in the scan plane (e.g. cables
+    # behind the LiDAR) would otherwise be detected as an object in every scan.
+    vehicle_mask_x_min: -0.30 # in m, rear edge
+    vehicle_mask_x_max: 0.05 # in m, front edge
+    vehicle_mask_y_min: -0.12 # in m, right edge
+    vehicle_mask_y_max: 0.12 # in m, left edge
+    # true drops the points in the rectangle, false keeps all points
+    vehicle_mask_enabled: true
 
     # Round objects (shape.py, is_round): all obstacles of the CAuDri track,
     # including the pedestrian figures, are angular boxes. Round contours come
@@ -152,3 +162,19 @@ object_detection_lidar_node:
     # clearly larger than the circle RMS.
     round_right_angle_tolerance: 15.0 # in deg
     round_min_right_corner_ratio: 1.5
+
+    # Score per object (score.py), 0..1, published as score in the camera format
+    # (/object_detection_lidar/object) and the objects point cloud, like the
+    # confidence of the camera: weighted sum of is_box, size (visible width within
+    # the size of the CAuDri boxes) and lane (lateral position on the track).
+    score_weight_box: 0.5
+    score_weight_size: 0.25
+    score_weight_lane: 0.25
+    score_size_min: 0.10 # in m, size score 1 from this width ...
+    score_size_max: 0.40 # in m, ... up to this width
+    score_size_zero_low: 0.04 # in m, size score 0 below this width
+    score_size_zero_high: 0.60 # in m, size score 0 above this width
+    score_lane_half_width: 0.35 # in m, lane score 1 up to this |y| (vehicle frame)
+    score_lane_max: 1.0 # in m, lane score 0 from this |y|
+    # Objects with a lower score are dropped, 0.0 keeps all objects
+    min_score: 0.0

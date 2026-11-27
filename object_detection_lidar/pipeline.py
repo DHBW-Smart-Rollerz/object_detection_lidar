@@ -19,6 +19,7 @@ from object_detection_lidar.clustering import (
     filter_objects,
 )
 from object_detection_lidar.scan_processing import scan_to_points, valid_beams
+from object_detection_lidar.score import object_scores
 from object_detection_lidar.shape import is_round
 
 # Names of the processing steps in the order they are executed (step_timer)
@@ -31,6 +32,7 @@ STEPS = (
     "roi",
     "is_box",
     "drop_round",
+    "score",
 )
 
 # Values of PipelineParams.segmentation: DBSCAN, then split_clusters (dbscan_abd),
@@ -70,7 +72,7 @@ class PipelineParams:
     box_min_fill_ratio: float = 0.7  # min. ratio of points to beams on a box
     # Vehicle frame of the camera: x forward, y left, origin at the center of the
     # front axle on the ground (see to_vehicle_frame)
-    laser_yaw: float = 90.0  # in deg, yaw of the laser frame in the vehicle frame
+    laser_yaw: float = 180.0  # in deg, yaw of the laser frame in the vehicle frame
     lidar_offset_x: float = 0.0  # in m, placeholder until measured
     lidar_offset_y: float = 0.0  # in m, placeholder until measured
     # Region of interest: fixed rectangle in the vehicle frame around the track
@@ -79,6 +81,13 @@ class PipelineParams:
     roi_y_min: float = -2.0  # in m, right edge
     roi_y_max: float = 2.0  # in m, left edge
     roi_enabled: bool = True  # False keeps all objects
+    # Own vehicle: points in this rectangle of the vehicle frame (e.g. cables
+    # next to the LiDAR) are dropped before the segmentation
+    vehicle_mask_x_min: float = -0.30  # in m, rear edge
+    vehicle_mask_x_max: float = 0.05  # in m, front edge
+    vehicle_mask_y_min: float = -0.12  # in m, right edge
+    vehicle_mask_y_max: float = 0.12  # in m, left edge
+    vehicle_mask_enabled: bool = True  # False keeps all points
     # Round objects (no CAuDri obstacle, see shape.py), the noise of the circle
     # fit is box_line_tolerance + box_line_tolerance_per_m * distance
     drop_round_objects: bool = True  # False keeps round objects
@@ -90,6 +99,17 @@ class PipelineParams:
     round_min_corner_ratio: float = 0.8  # min. corner RMS / circle RMS
     round_right_angle_tolerance: float = 15.0  # in deg, right corner: 90° +- this
     round_min_right_corner_ratio: float = 1.5  # min. right corner RMS / circle RMS
+    # Score per object (score.py): weighted sum of is_box, size and lane
+    score_weight_box: float = 0.5
+    score_weight_size: float = 0.25
+    score_weight_lane: float = 0.25
+    score_size_min: float = 0.10  # in m, width with size score 1 from here ...
+    score_size_max: float = 0.40  # in m, ... up to here
+    score_size_zero_low: float = 0.04  # in m, size score 0 below this width
+    score_size_zero_high: float = 0.60  # in m, size score 0 above this width
+    score_lane_half_width: float = 0.35  # in m, lane score 1 up to this |y|
+    score_lane_max: float = 1.0  # in m, lane score 0 from this |y|
+    min_score: float = 0.0  # objects with a lower score are dropped (0: keep all)
 
     def __post_init__(self) -> None:
         """Check the values that have no meaningful fallback."""
@@ -111,21 +131,23 @@ class PipelineResult:
             not round (if drop_round_objects)
         boxes: Whether the object with the same index is a box
         round_objects: The objects dropped as round (e.g. for debug markers)
+        scores: Score of the object with the same index (score.py), objects
+            below min_score are already dropped
     """
 
     points: np.ndarray
     objects: list[DetectedObject]
     boxes: list[bool]
     round_objects: list[DetectedObject] = field(default_factory=list)
+    scores: list[float] = field(default_factory=list)
 
 
 # Class id of the LiDAR objects in the camera format: the LiDAR cannot tell a car
 # from a pedestrian, the camera only uses OBJECTS.VEHICLE (2) and PEDESTRIAN (10)
 # of smarty_utils.enums, so -1 is free and marks "unknown"
 UNKNOWN_CLASS = -1.0
-# Score of the LiDAR objects in the camera format: every published object is a
-# measured cluster that passed the filters, the detection has no probability, so
-# the score is fixed (the fusion can still weight the sensors itself)
+# Score of the LiDAR objects in the camera format if no score is given (otherwise
+# the score of score.py)
 LIDAR_SCORE = 1.0
 
 
@@ -256,7 +278,11 @@ def vehicle_extents(
     return np.array(extents, dtype=np.float64).reshape(-1, 2)
 
 
-def camera_format(objects: list[DetectedObject], params: PipelineParams) -> np.ndarray:
+def camera_format(
+    objects: list[DetectedObject],
+    params: PipelineParams,
+    scores: list[float] | None = None,
+) -> np.ndarray:
     """Convert the objects into the format of the camera object detection.
 
     The camera (object_detection, topic /object_detection/object) publishes a flat
@@ -269,16 +295,22 @@ def camera_format(objects: list[DetectedObject], params: PipelineParams) -> np.n
     Args:
         objects: The detected objects (laser frame)
         params: Parameters with laser_yaw and the LiDAR offset
+        scores: Score per object (score.py), LIDAR_SCORE for all if None
 
     Returns:
         Array of shape (6 * M,) with float32 values.
     """
     endpoints_mm = np.round(1e3 * vehicle_endpoints(objects, params))
+    score = (
+        np.full(len(objects), LIDAR_SCORE)
+        if scores is None
+        else np.asarray(scores, dtype=np.float64)
+    )
     rows = np.column_stack(
         (
             np.full(len(objects), UNKNOWN_CLASS),
             endpoints_mm,
-            np.full(len(objects), LIDAR_SCORE),
+            score,
         )
     )
     return rows.astype(np.float32).reshape(-1)
@@ -329,6 +361,19 @@ def detect_objects(
     with timed("scan_to_points"):
         points = scan_to_points(ranges, angle_min, angle_increment, *valid_range)
         beam_indices = np.flatnonzero(valid_beams(ranges, *valid_range))
+        if params.vehicle_mask_enabled:
+            own = roi_mask(
+                points,
+                params.laser_yaw,
+                x_min=params.vehicle_mask_x_min,
+                x_max=params.vehicle_mask_x_max,
+                y_min=params.vehicle_mask_y_min,
+                y_max=params.vehicle_mask_y_max,
+                offset_x=params.lidar_offset_x,
+                offset_y=params.lidar_offset_y,
+            )
+            points = points[~own]
+            beam_indices = beam_indices[~own]
 
     breakpoint_args = {
         "num_beams": ranges.size,
@@ -423,6 +468,35 @@ def detect_objects(
         objects = [objects[i] for i in kept]
         boxes = [boxes[i] for i in kept]
 
+    with timed("score"):
+        ends = (
+            vehicle_endpoints(objects, params).reshape(-1, 2, 2)
+            if objects
+            else np.zeros((0, 2, 2))
+        )
+        scores = object_scores(
+            np.linalg.norm(ends[:, 0] - ends[:, 1], axis=1),
+            ends[:, :, 1].mean(axis=1),
+            np.array(boxes, dtype=bool),
+            weight_box=params.score_weight_box,
+            weight_size=params.score_weight_size,
+            weight_lane=params.score_weight_lane,
+            size_min=params.score_size_min,
+            size_max=params.score_size_max,
+            size_zero_low=params.score_size_zero_low,
+            size_zero_high=params.score_size_zero_high,
+            lane_half_width=params.score_lane_half_width,
+            lane_max=params.score_lane_max,
+        )
+        keep = [i for i, sc in enumerate(scores) if sc >= params.min_score]
+        objects = [objects[i] for i in keep]
+        boxes = [boxes[i] for i in keep]
+        scores = [float(scores[i]) for i in keep]
+
     return PipelineResult(
-        points=points, objects=objects, boxes=boxes, round_objects=round_objects
+        points=points,
+        objects=objects,
+        boxes=boxes,
+        round_objects=round_objects,
+        scores=scores,
     )
