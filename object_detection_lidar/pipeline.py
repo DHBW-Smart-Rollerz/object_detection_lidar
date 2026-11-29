@@ -90,7 +90,7 @@ class PipelineParams:
     vehicle_mask_enabled: bool = True  # False keeps all points
     # Round objects (no CAuDri obstacle, see shape.py), the noise of the circle
     # fit is box_line_tolerance + box_line_tolerance_per_m * distance
-    drop_round_objects: bool = True  # False keeps round objects
+    drop_round_objects: bool = False  # False keeps round objects
     round_min_points: int = 12  # fewer points are never round
     round_max_radius: float = 0.15  # in m, larger circles are never round
     round_min_arc_deg: float = 60.0  # in deg, min. visible arc (from the center)
@@ -109,7 +109,7 @@ class PipelineParams:
     score_size_zero_high: float = 0.60  # in m, size score 0 above this width
     score_lane_half_width: float = 0.35  # in m, lane score 1 up to this |y|
     score_lane_max: float = 1.3  # in m, lane score 0 from this |y|
-    min_score: float = 0.0  # objects with a lower score are dropped (0: keep all)
+    min_score: float = 0.5  # objects with a lower score are dropped (0: keep all)
 
     def __post_init__(self) -> None:
         """Check the values that have no meaningful fallback."""

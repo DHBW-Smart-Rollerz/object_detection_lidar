@@ -132,8 +132,10 @@ object_detection_lidar_node:
     # "round") for debugging. All criteria must hold, otherwise the object is kept
     # (recall first). The noise of the fits is box_line_tolerance +
     # box_line_tolerance_per_m * distance (see above).
-    # false keeps round objects (behavior without this filter)
-    drop_round_objects: true
+    # false keeps round objects (behavior without this filter). Off, because round
+    # objects are never boxes and stay below min_score anyway (same result, saves
+    # the runtime); switch on again when min_score is lowered.
+    drop_round_objects: false
     # Min. number of points. A circle has 3 parameters, two lines 4 plus the
     # corner, with few points the corner of a small far box fits a circle as well
     # as two lines. A cylinder of 100 mm has 12 points up to ~2.5 m, one of
@@ -177,4 +179,4 @@ object_detection_lidar_node:
     score_lane_half_width: 0.35 # in m, lane score 1 up to this |y| (vehicle frame)
     score_lane_max: 1.3 # in m, lane score 0 from this |y|
     # Objects with a lower score are dropped, 0.0 keeps all objects
-    min_score: 0.0
+    min_score: 0.5

@@ -140,7 +140,7 @@ class ObjectDetectionLidarNode(SmartyNode):
 
         with timer.Timer(name="publish_markers", filter_strength=40):
             markers = self.create_markers(
-                msg.header, objects, boxes, result.round_objects
+                msg.header, objects, boxes, result.round_objects, result.scores
             )
             self.markers_publisher.publish(markers)  # type: ignore
 
@@ -225,18 +225,24 @@ class ObjectDetectionLidarNode(SmartyNode):
         objects: list[DetectedObject],
         boxes: list[bool],
         round_objects: list[DetectedObject] | None = None,
+        scores: list[float] | None = None,
     ) -> visualization_msgs.msg.MarkerArray:
         """Create one box marker per object for the visualization in rviz.
 
-        Boxes are red, all other objects are blue, the objects dropped as round
-        are gray (namespace "round", for debugging, they are not published
-        anywhere else). The first marker deletes all markers of the previous scan.
+        The color shows the score of the object (score.py): red for 0, yellow for
+        0.5, green for 1. Without scores, boxes are red and all other objects
+        blue. A text marker (namespace "scores") above each object shows the
+        score. The objects dropped as round are gray (namespace "round", for
+        debugging, they are not published anywhere else). Objects below
+        min_score are already dropped and not shown. The first marker deletes
+        all markers of the previous scan.
 
         Args:
             header: Header of the scan (frame and stamp of the markers)
             objects: The detected objects
             boxes: Whether the object with the same index is a box
             round_objects: The objects dropped as round
+            scores: Score of the object with the same index (None: color by box)
 
         Returns:
             The marker array.
@@ -249,7 +255,13 @@ class ObjectDetectionLidarNode(SmartyNode):
         # 1 box, 0 other object, None round (dropped)
         classes = [*boxes, *([None] * len(round_objects or []))]
         all_objects = [*objects, *(round_objects or [])]
-        for i, (obj, box) in enumerate(zip(all_objects, classes, strict=True)):
+        all_scores = [
+            *(scores or [None] * len(objects)),
+            *([None] * len(round_objects or [])),
+        ]
+        for i, (obj, box, score) in enumerate(
+            zip(all_objects, classes, all_scores, strict=True)
+        ):
             marker = visualization_msgs.msg.Marker()
             marker.header = header
             # Separate namespaces, so the classes can be toggled in rviz
@@ -265,12 +277,32 @@ class ObjectDetectionLidarNode(SmartyNode):
             marker.scale.z = MARKER_HEIGHT
             if box is None:
                 marker.color.r = marker.color.g = marker.color.b = 0.6
+            elif score is not None:
+                # red (0) -> yellow (0.5) -> green (1)
+                marker.color.r = float(min(1.0, 2.0 * (1.0 - score)))
+                marker.color.g = float(min(1.0, 2.0 * score))
             elif box:
                 marker.color.r = 1.0
             else:
                 marker.color.b = 1.0
             marker.color.a = 0.5
             markers.append(marker)
+
+            if score is not None and box is not None:
+                text = visualization_msgs.msg.Marker()
+                text.header = header
+                text.ns = "scores"
+                text.id = i
+                text.type = visualization_msgs.msg.Marker.TEXT_VIEW_FACING
+                text.action = visualization_msgs.msg.Marker.ADD
+                text.pose.position.x = marker.pose.position.x
+                text.pose.position.y = marker.pose.position.y
+                text.pose.position.z = MARKER_HEIGHT + 0.05
+                text.pose.orientation.w = 1.0
+                text.scale.z = 0.08  # in m, text height
+                text.color.r = text.color.g = text.color.b = text.color.a = 1.0
+                text.text = f"{score:.2f}" + (" box" if box else "")
+                markers.append(text)
 
         return visualization_msgs.msg.MarkerArray(markers=markers)
 
