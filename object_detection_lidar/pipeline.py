@@ -101,14 +101,14 @@ class PipelineParams:
     round_min_right_corner_ratio: float = 1.5  # min. right corner RMS / circle RMS
     # Score per object (score.py): weighted sum of is_box, size and lane
     score_weight_box: float = 0.5
-    score_weight_size: float = 0.25
-    score_weight_lane: float = 0.25
+    score_weight_size: float = 0.35
+    score_weight_lane: float = 0.15
     score_size_min: float = 0.10  # in m, width with size score 1 from here ...
     score_size_max: float = 0.40  # in m, ... up to here
     score_size_zero_low: float = 0.04  # in m, size score 0 below this width
     score_size_zero_high: float = 0.60  # in m, size score 0 above this width
     score_lane_half_width: float = 0.35  # in m, lane score 1 up to this |y|
-    score_lane_max: float = 1.0  # in m, lane score 0 from this |y|
+    score_lane_max: float = 1.3  # in m, lane score 0 from this |y|
     min_score: float = 0.0  # objects with a lower score are dropped (0: keep all)
 
     def __post_init__(self) -> None:

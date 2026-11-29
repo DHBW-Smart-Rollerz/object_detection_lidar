@@ -69,7 +69,7 @@ All parameters with their defaults and explanations are in [`config/ros_params.y
 | `laser_yaw`, `lidar_offset_x`, `lidar_offset_y` | `180.0`, `0.0`, `0.0` | Mounting of the LiDAR in the vehicle frame (deg, m) |
 | `roi_enabled`, `roi_x_min` … `roi_y_max` | `true`, `-0.5` … `2.0` | Region of interest (rectangle in the vehicle frame, m) |
 | `vehicle_mask_enabled`, `vehicle_mask_x_min` … `vehicle_mask_y_max` | `true`, `-0.30` … `0.12` | Own vehicle: points in this rectangle (vehicle frame, m) are dropped |
-| `score_weight_box`, `score_weight_size`, `score_weight_lane` | `0.5`, `0.25`, `0.25` | Weights of the score |
+| `score_weight_box`, `score_weight_size`, `score_weight_lane` | `0.5`, `0.35`, `0.15` | Weights of the score |
 | `score_size_*`, `score_lane_*` | see yaml | Ramps of the size and lane score (m) |
 | `min_score` | `0.0` | Objects with a lower score are dropped |
 | `drop_round_objects`, `round_*` | `true` | Filter for round objects and its thresholds |
