@@ -47,7 +47,8 @@ object_detection_lidar_node:
     # obstacles closer than eps, although the beams between them hit the
     # background), pieces with fewer than min_samples points become noise.
     # Only with "dbscan_abd": false keeps the DBSCAN clusters unsplit
-    breakpoint_enabled: true
+    # 08.12.: DBSCAN only, same recall/precision as with split (out_segmentation)
+    breakpoint_enabled: false
     # Smallest angle of incidence of a surface that is not split, value of
     # Borges & Aldon (2004)
     breakpoint_lambda_deg: 10.0 # in deg
